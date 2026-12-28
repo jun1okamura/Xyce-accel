@@ -44,7 +44,7 @@ int Accelerate<Matrix, Vector>::symbolicFactorization_impl() {
       host_ordinal_type_array host_cols_view;
       this->matrixA_->returnRowPtr_kokkos_view(host_row_ptr_view);
       this->matrixA_->returnColInd_kokkos_view(host_cols_view);
-      info = ctx_.symbolic(n, host_row_ptr_view.data(), host_cols_view.data()) == 0 ? 0 : 1;
+      info = ctx_.symbolic_csr(n, host_row_ptr_view.data(), host_cols_view.data()) == 0 ? 0 : 1;
     } else {
       info = ctx_.symbolic(n, host_col_ptr_view_.data(), host_rows_view_.data()) == 0 ? 0 : 1;
     }
@@ -60,11 +60,12 @@ template <class Matrix, class Vector>
 int Accelerate<Matrix, Vector>::numericFactorization_impl() {
   int info = 0;
   if (this->root_) {
-    if (single_proc_optimization()) {
+    const bool sp = single_proc_optimization();
+    if (sp) {
       this->matrixA_->returnValues_kokkos_view(host_nzvals_view_);
     }
     const accel_dtype* vals = reinterpret_cast<const accel_dtype*>(host_nzvals_view_.data());
-    info = ctx_.numeric(vals, false) == 0 ? 0 : 1;
+    info = (sp ? ctx_.numeric_csr(vals, false) : ctx_.numeric(vals, false)) == 0 ? 0 : 1;
     if (info == 0) {
       this->setNnzLU(ctx_.nnz_lu());
     }
@@ -106,9 +107,8 @@ int Accelerate<Matrix, Vector>::solve_impl(
   if (this->root_) {
     const accel_dtype* pb = reinterpret_cast<const accel_dtype*>(bValues_.data());
     accel_dtype* px = reinterpret_cast<accel_dtype*>(xValues_.data());
-    // In single_proc_optimization(), CSR raw pointers are interpreted as CSC (= A^T),
-    // so non-transpose solve uses SparseGetTranspose(fac_) and transpose solve uses fac_.
-    const bool use_t = single_proc_optimization() ? (transFlag_ == 0) : (transFlag_ != 0);
+    // Both paths now store A directly in CSC, so transFlag_==0 uses fast non-transposed SparseSolve(fac_).
+    const bool use_t = (transFlag_ != 0);
     ierr = ctx_.solve(static_cast<int>(nrhs), pb, static_cast<int>(ld_rhs), px, static_cast<int>(ld_rhs), use_t) == 0 ? 0 : 1;
   }
 
