@@ -1,0 +1,82 @@
+diff --git a/packages/amesos2/CMakeLists.txt b/packages/amesos2/CMakeLists.txt
+index 1b036688..da08e1b0 100644
+--- a/packages/amesos2/CMakeLists.txt
++++ b/packages/amesos2/CMakeLists.txt
+@@ -74,6 +74,12 @@ TRIBITS_ADD_OPTION_AND_DEFINE(${PACKAGE_NAME}_ENABLE_KLU2
+   ON
+ )
+ 
++TRIBITS_ADD_OPTION_AND_DEFINE(${PACKAGE_NAME}_ENABLE_Accelerate
++  HAVE_AMESOS2_ACCELERATE
++  "Enable Apple Accelerate FP64 LU in Amesos2"
++  OFF
++)
++
+ TRIBITS_ADD_OPTION_AND_DEFINE(${PACKAGE_NAME}_ENABLE_Basker
+    HAVE_AMESOS2_BASKER
+    "Enable Basker in Amesos2"
+diff --git a/packages/amesos2/cmake/Amesos2_config.h.in b/packages/amesos2/cmake/Amesos2_config.h.in
+index 273f9f46..9a4214f5 100644
+--- a/packages/amesos2/cmake/Amesos2_config.h.in
++++ b/packages/amesos2/cmake/Amesos2_config.h.in
+@@ -45,6 +45,9 @@
+ /* Define if you want to build amesos2-klu2 */
+ #cmakedefine HAVE_AMESOS2_KLU2
+ 
++/* Define if you want to build amesos2-accelerate */
++#cmakedefine HAVE_AMESOS2_ACCELERATE
++
+ /* Defined if you want to enable amesos2-umfpack */
+ #cmakedefine HAVE_AMESOS2_UMFPACK
+ 
+diff --git a/packages/amesos2/src/Amesos2_Factory.hpp b/packages/amesos2/src/Amesos2_Factory.hpp
+index b25ce0e7..d4bb74df 100644
+--- a/packages/amesos2/src/Amesos2_Factory.hpp
++++ b/packages/amesos2/src/Amesos2_Factory.hpp
+@@ -72,6 +72,10 @@
+ #include "Amesos2_KLU2.hpp"
+ #endif
+ 
++#if defined(HAVE_AMESOS2_ACCELERATE)
++#include "Amesos2_Accelerate.hpp"
++#endif
++
+ #ifdef HAVE_AMESOS2_SUPERLUDIST // Distributed-memory SuperLU
+ #include "Amesos2_Superludist.hpp"
+ #endif
+@@ -570,6 +574,12 @@ struct throw_no_matrix_support_exception {
+     }
+ #endif
+ 
++#ifdef HAVE_AMESOS2_ACCELERATE
++    if((solverName == "amesos2_accelerate") || (solverName == "accelerate")){
++      return handle_solver_matrix_and_type_support<Accelerate,Matrix,Vector>::apply(A, X, B);
++    }
++#endif
++
+ #ifdef HAVE_AMESOS2_SUPERLUDIST
+     if((solverName == "amesos2_superludist") ||
+        (solverName == "superludist") ||
+diff --git a/packages/amesos2/src/CMakeLists.txt b/packages/amesos2/src/CMakeLists.txt
+index 1f9657f3..78d109fb 100644
+--- a/packages/amesos2/src/CMakeLists.txt
++++ b/packages/amesos2/src/CMakeLists.txt
+@@ -140,6 +140,18 @@ IF (${PACKAGE_NAME}_ENABLE_LAPACK)
+     )
+ ENDIF()
+ 
++IF (${PACKAGE_NAME}_ENABLE_ACCELERATE OR ${PACKAGE_NAME}_ENABLE_Accelerate)
++  APPEND_SET(HEADERS
++    Amesos2_Accelerate.hpp
++    Amesos2_Accelerate_decl.hpp
++    Amesos2_Accelerate_def.hpp
++    Amesos2_Accelerate_TypeMap.hpp
++    )
++  APPEND_SET(SOURCES
++    Amesos2_Accelerate.cpp
++    )
++ENDIF()
++
+ IF (${PACKAGE_NAME}_ENABLE_KLU2)
+ 
+   APPEND_SET(HEADERS

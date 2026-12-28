@@ -1,0 +1,85 @@
+diff --git a/cmake/tps.cmake b/cmake/tps.cmake
+index e2d5e02..238b6dd 100644
+--- a/cmake/tps.cmake
++++ b/cmake/tps.cmake
+@@ -292,6 +292,18 @@ if (Xyce_AMESOS2)
+           endif()
+      endif()
+ 
++     # Apple Accelerate FP64 LU
++     if (DEFINED Xyce_AMESOS2_ACCELERATE AND NOT Xyce_AMESOS2_ACCELERATE)
++          set(Xyce_AMESOS2_ACCELERATE FALSE CACHE BOOL "Enables the Apple Accelerate FP64 LU linear solver in Amesos2")
++     else()
++          check_cxx_symbol_exists(HAVE_AMESOS2_ACCELERATE Amesos2_config.h Amesos2_Accelerate_IN_Trilinos)
++          if (Amesos2_Accelerate_IN_Trilinos)
++               set(Xyce_AMESOS2_ACCELERATE TRUE CACHE BOOL "Enables the Apple Accelerate FP64 LU linear solver in Amesos2")
++          else()
++               set(Xyce_AMESOS2_ACCELERATE FALSE CACHE BOOL "Enables the Apple Accelerate FP64 LU linear solver in Amesos2" FORCE)
++          endif()
++     endif()
++
+      # Templated Basker
+      if (DEFINED Xyce_AMESOS2_BASKER AND NOT Xyce_AMESOS2_BASKER)
+           set(Xyce_AMESOS2_BASKER FALSE CACHE BOOL "Enables the templated Basker linear solver in Amesos2")
+diff --git a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
+index dd1f6be..fdace7a 100644
+--- a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
++++ b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
+@@ -250,6 +250,12 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+       solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("klu2", 
+                                                                      Teuchos::rcp(dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix()),false));
+     }
++#endif
++#ifdef Xyce_AMESOS2_ACCELERATE
++    else if (type_ == "ACCELERATE") {
++      solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("accelerate",
++                                                                     Teuchos::rcp(dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix()),false));
++    }
+ #endif
+     else {
+       Report::DevelFatal0()
+@@ -308,6 +314,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+     else if (type_ == "KLU2") {
+       amesos2_params.sublist("KLU2").set("Trans","TRANS","Solve with transpose");
+     }
++    else if (type_ == "ACCELERATE") {
++      amesos2_params.sublist("Accelerate").set("Trans","TRANS","Solve with transpose");
++    }
+     solver_->setParameters( rcpFromRef(amesos2_params) );
+   }
+ 
+@@ -399,6 +408,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+     else if (type_ == "KLU2") {
+       amesos2_params.sublist("KLU2").set("Trans","NOTRANS","Solve with transpose");
+     }
++    else if (type_ == "ACCELERATE") {
++      amesos2_params.sublist("Accelerate").set("Trans","NOTRANS","Solve with transpose");
++    }
+     solver_->setParameters( rcpFromRef(amesos2_params) );
+   }
+ 
+diff --git a/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C b/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C
+index 5ca48fd..ad75ae7 100644
+--- a/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C
++++ b/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C
+@@ -144,7 +144,7 @@ TranSolverFactory::create(
+     return new ShyLUSolver( problem, options );
+ #endif
+ #ifdef Xyce_AMESOS2
+-  else if( type == "BASKER" || type == "SHYLU_BASKER" || type == "KLU2" )
++  else if( type == "BASKER" || type == "SHYLU_BASKER" || type == "KLU2" || type == "ACCELERATE" )
+     return new Amesos2Solver( type, problem, options );
+ #endif
+   else if( type == "IR" )
+diff --git a/src/Xyce_config.h.cmake b/src/Xyce_config.h.cmake
+index 8722249..ca5d669 100755
+--- a/src/Xyce_config.h.cmake
++++ b/src/Xyce_config.h.cmake
+@@ -8,6 +8,7 @@
+ #cmakedefine Xyce_SHYLU
+ #cmakedefine Xyce_AMESOS2
+ #cmakedefine Xyce_AMESOS2_KLU2
++#cmakedefine Xyce_AMESOS2_ACCELERATE
+ #cmakedefine Xyce_AMESOS2_BASKER
+ #cmakedefine Xyce_AMESOS2_SHYLUBASKER
+ #cmakedefine Xyce_NEW_BASKER

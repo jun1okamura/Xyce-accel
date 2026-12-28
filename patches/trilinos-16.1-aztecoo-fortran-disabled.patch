@@ -1,0 +1,30 @@
+diff --git a/packages/aztecoo/src/az_aztec.h b/packages/aztecoo/src/az_aztec.h
+index 22b991a6..4416058a 100644
+--- a/packages/aztecoo/src/az_aztec.h
++++ b/packages/aztecoo/src/az_aztec.h
+@@ -656,6 +656,12 @@ void PREFIX AZ_SLASWP_F77(int *, float *, int *, int *, int *, int *, int *);
+ 
+ void PREFIX AZ_SLAIC1_F77(int * , int *, float *, float *, float *, float *,
+ 			  float *, float *, float *);
++#else /* FORTRAN_DISABLED */
++int az_rcm_c(int *, int *, int *, int *, int *, int *, int *);
++int az_fnroot_c(int *, int *, int *, int *, int *, int *, int *);
++int az_dlaswp_c(int *, double *, int *, int *, int *, int *, int *);
++int az_dlaic1_c(int *, int *, double *, double *, double *, double *,
++                double *, double *, double *);
+ #endif /* FORTRAN_DISABLED */
+   /* Aztec function prototypes that can be called by the user */
+ 
+diff --git a/packages/aztecoo/src/az_c_util.c b/packages/aztecoo/src/az_c_util.c
+index 84a0abec..56b491a4 100644
+--- a/packages/aztecoo/src/az_c_util.c
++++ b/packages/aztecoo/src/az_c_util.c
+@@ -1064,7 +1064,7 @@ double az_r_sign(real * a, real * b) {
+ 
+   /* Local variables */
+   static integer i__, ip, ix;
+-  extern /* Subroutine */ int sswap_c(integer *, real *, integer *, real *, 
++  extern /* Subroutine */ int SSWAP_F77(integer *, real *, integer *, real *, 
+     integer *);
+ 
+ 
