@@ -105,12 +105,14 @@
 
   <!-- Row 7: ASAP7 xlarge -->
   <text x="220" y="432" text-anchor="end" class="label">ASAP7 xlarge (N=60.4k)</text>
-  <rect x="232" y="416" width="178.4" height="10" rx="2" fill="#0969da"/>
-  <text x="416.4" y="425" class="val">30.69 s (LU 17.93 s)</text>
-  <rect x="232" y="429" width="142.1" height="10" rx="2" fill="#1a7f37"/>
-  <text x="380.1" y="438" class="val">15.28 s</text>
-  <rect x="752" y="418" width="140" height="22" rx="11" fill="#dafbe1" stroke="#4ac26b" stroke-width="0.6"/>
-  <text x="822" y="433" text-anchor="middle" class="badge" style="fill:#116329;">L2-K 63.2%</text>
+  <rect x="232" y="410" width="392.1" height="10" rx="2" fill="#8c959f"/>
+  <text x="630.1" y="419" class="val">1,851.97 s</text>
+  <rect x="232" y="423" width="178.4" height="10" rx="2" fill="#0969da"/>
+  <text x="416.4" y="432" class="val">30.69 s (LU 17.93 s)</text>
+  <rect x="232" y="436" width="142.1" height="10" rx="2" fill="#1a7f37"/>
+  <text x="380.1" y="445" class="val">15.28 s</text>
+  <rect x="752" y="418" width="140" height="22" rx="11" fill="#ddf4ff" stroke="#54aeff" stroke-width="0.6"/>
+  <text x="822" y="433" text-anchor="middle" class="badge">60.4× (LU 102.5×)</text>
 
   <text x="28" y="495" class="tick">Note: ASAP7 uses native Xyce BSIM-CMG LEVEL=107 (no OSDI, no RCR reduction). StrongARM decision PASS on all presets/corners (TT/FF/SS).</text>
 </svg>
