@@ -4,6 +4,12 @@ All notable changes to `Xyce-accel` are documented in this file.
 
 ## [0.2.0] - 2026-12-28
 
+### Updated
+- Full original `Xyce KLU` baselines measured and verified:
+  - `CMOS large` (`N=35,574`): `KLU 403.48 s` (lin `397.26 s`) → **`ACCELERATE 10.43 s`** (lin `5.27 s`, **`38.7×` elapsed / `75.4×` LU**, `RMS = 1.18e-9 V`).
+  - `CMOS xlarge` (`N=60,054`): `KLU 1,003.37 s` (lin `994.57 s`) → **`ACCELERATE 15.96 s`** (wall `16.27 s`, lin `9.45 s`, **`62.9×` elapsed / `105.3×` LU**, `RMS = 2.34e-10 V`, beating `ngspice-accel` `16.97 s` wall).
+  - `ASAP7 large TT` (`N=35,866`): `KLU 833.34 s` (lin `822.22 s`) → **`ACCELERATE 16.43 s`** (lin `9.13 s`, **`50.7×` elapsed / `90.1×` LU**, `RMS = 6.80e-11 V`, StrongARM `64.9 ps` exact match).
+
 ### Added
 - **ASAP7 7nm FinFET (`BSIM-CMG LEVEL=107`) RC+CC PEX benchmark suite** (`bench/bench_asap7.py`, `docs/step4_asap7_benchmarks.md`):
   - Pure-stdlib on-the-fly conversion of ASAP7 `7nm_{TT,FF,SS}.pm` and `N -> M` instances to Xyce native `BSIM-CMG LEVEL=107` (no OSDI required).
