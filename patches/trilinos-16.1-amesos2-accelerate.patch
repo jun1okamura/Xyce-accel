@@ -58,16 +58,17 @@ index b25ce0e7..d4bb74df 100644
      if((solverName == "amesos2_superludist") ||
         (solverName == "superludist") ||
 diff --git a/packages/amesos2/src/CMakeLists.txt b/packages/amesos2/src/CMakeLists.txt
-index 1f9657f3..78d109fb 100644
+index 1f9657f3..6aa7ff1b 100644
 --- a/packages/amesos2/src/CMakeLists.txt
 +++ b/packages/amesos2/src/CMakeLists.txt
-@@ -140,6 +140,18 @@ IF (${PACKAGE_NAME}_ENABLE_LAPACK)
+@@ -140,6 +140,19 @@ IF (${PACKAGE_NAME}_ENABLE_LAPACK)
      )
  ENDIF()
  
 +IF (${PACKAGE_NAME}_ENABLE_ACCELERATE OR ${PACKAGE_NAME}_ENABLE_Accelerate)
 +  APPEND_SET(HEADERS
 +    Amesos2_Accelerate.hpp
++    Amesos2_Accelerate_ctx.hpp
 +    Amesos2_Accelerate_decl.hpp
 +    Amesos2_Accelerate_def.hpp
 +    Amesos2_Accelerate_TypeMap.hpp
