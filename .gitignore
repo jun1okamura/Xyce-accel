@@ -1,0 +1,40 @@
+# Build & install artifacts
+build/
+install/
+install_macos/
+third_party/
+deps/
+*.o
+*.a
+*.so
+*.dylib
+*.la
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+build.ninja
+.ninja_*
+
+# Simulation outputs, generated decks, logs
+*.dat
+*.raw
+*.csv
+*.prn
+*.mt0
+*.ma0
+*.log
+*.out
+*.err
+*.cir
+bench/out/
+bench/generated/
+bench_out/
+results/
+
+# Python / OS / Editor
+__pycache__/
+*.pyc
+.DS_Store
+*.swp
+.vscode/
+.idea/

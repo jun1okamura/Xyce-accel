@@ -1,0 +1,16 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This project (zyce-accel) builds upon and extends Sandia National Laboratories'
+Xyce Parallel Electronic Simulator, which is distributed under the GNU General
+Public License, version 3 (GPL-3.0-or-later).
+
+Accordingly, patches, solver backends (e.g., Trilinos/Amesos2 integration), and
+modified Xyce components in this repository are licensed under GPL-3.0-or-later,
+distinct from the BSD-3-Clause license of the separate ngspice-accel repository.
+
+The full text of the GNU General Public License v3.0 can be found at:
+https://www.gnu.org/licenses/gpl-3.0.txt
+(and in Xyce's upstream COPYING file once cloned).
+
+Note: Reference design ideas from ngspice-accel (BSD-3-Clause) are permissively
+licensed and compatible with GPL-3.0-or-later.
