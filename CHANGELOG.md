@@ -2,6 +2,20 @@
 
 All notable changes to `zyce-accel` are documented in this file.
 
+## [0.2.0] - 2026-12-28
+
+### Added
+- **ASAP7 7nm FinFET (`BSIM-CMG LEVEL=107`) RC+CC PEX benchmark suite** (`bench/bench_asap7.py`, `docs/step4_asap7_benchmarks.md`):
+  - Pure-stdlib on-the-fly conversion of ASAP7 `7nm_{TT,FF,SS}.pm` and `N -> M` instances to Xyce native `BSIM-CMG LEVEL=107` (no OSDI required).
+  - Full `TT` scaling sweep (`schematic` `N=208` to `xlarge` `N=60,434`) plus `TT` / `FF` / `SS` corner sweep on `medium` and `xlarge`.
+  - Updated `docs/benchmark_speedup.svg` and `README.md` with ASAP7 results.
+
+### Verified Results (Apple M5 Max, macOS 27.2.1)
+- ASAP7 `small` (`N=6,690`): Xyce `KLU` `28.76 s` → **`ACCELERATE` `5.82 s`** (`4.94×` elapsed / `7.88×` LU, **`RMS = 2.36e-16 V`**).
+- ASAP7 `medium` (`N=14,178`): Xyce `KLU` `77.87 s` → **`ACCELERATE` `7.06 s`** (`11.0×` elapsed / `19.9×` LU, **`RMS = 2.15e-15 V`**).
+- ASAP7 `large` (`N=35,866`): **`16.43 s`** (`R_est=7.74×`, `L2-K 65.5%`, StrongARM `64.9 ps`).
+- ASAP7 `xlarge` (`N=60,434`): `TT 30.69 s` / `FF 33.20 s` / `SS 27.30 s` (`L2-K 62.5%–64.0%`, `latches=0`, `singular=0`, StrongARM `PASS` on all corners).
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
