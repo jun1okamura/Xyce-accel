@@ -1,6 +1,6 @@
 SPDX-License-Identifier: GPL-3.0-or-later
 
-This project (zyce-accel) builds upon and extends Sandia National Laboratories'
+This project (Xyce-accel) builds upon and extends Sandia National Laboratories'
 Xyce Parallel Electronic Simulator, which is distributed under the GNU General
 Public License, version 3 (GPL-3.0-or-later).
 

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `zyce-accel` are documented in this file.
+All notable changes to `Xyce-accel` are documented in this file.
 
 ## [0.2.0] - 2026-12-28
 

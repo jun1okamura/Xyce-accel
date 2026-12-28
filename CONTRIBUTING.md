@@ -1,6 +1,6 @@
-# Contributing to `zyce-accel`
+# Contributing to `Xyce-accel`
 
-Thank you for your interest in improving `zyce-accel`!
+Thank you for your interest in improving `Xyce-accel`!
 
 ## Scope & License
 

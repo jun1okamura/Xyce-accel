@@ -27,8 +27,8 @@ body:
   - type: input
     id: commit
     attributes:
-      label: zyce-accel / Trilinos / Xyce versions
-      placeholder: "e.g., zyce-accel v0.2.0, Trilinos 16.1.0, Xyce 7.10.0"
+      label: Xyce-accel / Trilinos / Xyce versions
+      placeholder: "e.g., Xyce-accel v0.2.0, Trilinos 16.1.0, Xyce 7.10.0"
     validations:
       required: true
   - type: textarea
