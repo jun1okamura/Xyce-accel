@@ -14,13 +14,17 @@ Thank you for your interest in improving `zyce-accel`!
 ./scripts/build_trilinos_macos.sh
 ./scripts/build_xyce_macos.sh
 
-# Pure-stdlib benchmark & RMS parity suite (no numpy required)
+# Pure-stdlib CMOS RC-PEX benchmark & RMS parity suite (no numpy required)
 python3 ./bench/bench_pex.py --presets medium large --xyce-solvers KLU KLU2 ACCELERATE --mpi-ranks 1
+
+# Pure-stdlib ASAP7 7nm FinFET (native BSIM-CMG LEVEL=107) PEX & corner sweep
+python3 ./bench/bench_asap7.py --presets schematic small medium large xlarge --corners tt
+python3 ./bench/bench_asap7.py --presets medium xlarge --corners tt ff ss --xyce-solvers ACCELERATE
 ```
 
 ## Guidelines
 
 1. **Pure stdlib in benchmark/verification scripts**: Default macOS `python3` environments may lack `numpy`; avoid adding required Python dependencies.
 2. **Verify accuracy alongside speed**: Always report waveform `RMS` / `max|dV|` (or `max|dVM|` / `max|dVP|` for `.ac`) against stock `KLU` / `KLU2`.
-3. **Do not commit generated artifacts or proprietary PDKs**: Keep `.dat`, `.prn`, `.raw`, `.log`, `.cir`, `.dylib`, `build/`, and `bench/out/` out of git.
+3. **Do not commit generated artifacts or proprietary PDKs**: Keep `.dat`, `.prn`, `.raw`, `.log`, `.cir`, `.pm`, `.dylib`, `build/`, and `bench/out/` out of git.
 4. **Pull requests**: Include your macOS version, Apple Silicon chip, exact build flags, and before/after benchmark numbers.

@@ -29,14 +29,14 @@ Key observations:
 
 ## 3. TT / FF / SS Corner Sweep (`medium` & `xlarge`, `latches=0, singular=0`)
 
-| Preset / Corner | **`Xyce ACCELERATE`** (`lin`) | `R_est` / `L2-K` | `ngspice-accel` (OSDI) | StrongARM trip (Xyce / ngspice) | Decision |
-|---|---:|---:|---:|---:|---|
-| `medium` / `TT` | `7.058 s` (`3.735 s`) | `4.43x` / `0%` | `2.507 s` | `65.4 / 64.3 ps` | `PASS` |
-| `medium` / `FF` | `7.506 s` (`4.007 s`) | `4.47x` / `0%` | `2.688 s` | `56.6 / 57.5 ps` | `PASS` |
-| `medium` / `SS` | `6.697 s` (`3.547 s`) | `4.44x` / `0%` | `2.288 s` | `76.4 / 78.5 ps` | `PASS` |
-| `xlarge` / `TT` | `30.686 s` (`17.927 s`) | `10.75x` / **`63.2%`** | `15.284 s` | `65.3 / 67.3 ps` | `PASS` |
-| `xlarge` / `FF` | `33.197 s` (`19.552 s`) | `10.93x` / **`62.5%`** | `17.077 s` | `57.1 / 59.3 ps` | `PASS` |
-| `xlarge` / `SS` | `27.304 s` (`16.259 s`) | `11.30x` / **`64.0%`** | `13.795 s` | `75.6 / 80.9 ps` | `PASS` |
+| Preset / Corner | **`Xyce ACCELERATE`** (`lin`) | `refac` (`avg refac / solve`) | `R_est` / `L2-K` | `ngspice-accel` (OSDI) | StrongARM trip (Xyce / ngspice) | Decision |
+|---|---:|---:|---:|---:|---:|---|
+| `medium` / `TT` | `7.058 s` (`3.735 s`) | `1136` (`2.31 / 0.52 ms`) | `4.43x` / `0%` | `2.507 s` | `65.4 / 64.3 ps` | `PASS` |
+| `medium` / `FF` | `7.506 s` (`4.007 s`) | `1214` (`2.33 / 0.52 ms`) | `4.47x` / `0%` | `2.688 s` | `56.6 / 57.5 ps` | `PASS` |
+| `medium` / `SS` | `6.697 s` (`3.547 s`) | `1067` (`2.33 / 0.53 ms`) | `4.44x` / `0%` | `2.288 s` | `76.4 / 78.5 ps` | `PASS` |
+| `xlarge` / `TT` | `30.686 s` (`17.927 s`) | `441` (`16.82 / 1.56 ms`) | `10.75x` / **`63.2%`** | `15.284 s` | `65.3 / 67.3 ps` | `PASS` |
+| `xlarge` / `FF` | `33.197 s` (`19.552 s`) | `507` (`16.32 / 1.49 ms`) | `10.93x` / **`62.5%`** | `17.077 s` | `57.1 / 59.3 ps` | `PASS` |
+| `xlarge` / `SS` | `27.304 s` (`16.259 s`) | `390` (`17.69 / 1.57 ms`) | `11.30x` / **`64.0%`** | `13.795 s` | `75.6 / 80.9 ps` | `PASS` |
 
 ## 4. Takeaways for Next Step
 - On `schematic` (`N=208`), `Xyce KLU` (`lin 0.136 s`) outperforms `Xyce ACCELERATE` (`lin 0.724 s`). Adding a `MIN_N` threshold (e.g., `XYCE_ACCEL_MIN_N=1000` falling back to KLU2) is a straightforward future improvement.

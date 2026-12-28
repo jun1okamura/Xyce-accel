@@ -1,5 +1,7 @@
 # Step 2 Report: Trilinos 16.1.0 / Xyce 7.10.0 Baseline Build & `Amesos2::Accelerate`
 
+> **Historical note:** `v1` timings below are superseded by `v3` (direct CSC + `L2-K` GMRES) in [`step3_csc_gmres_and_validation.md`](step3_csc_gmres_and_validation.md) and ASAP7 7nm FinFET results in [`step4_asap7_benchmarks.md`](step4_asap7_benchmarks.md).
+
 Date: 2026-12-28  
 Host: Apple M5 Max (18 cores / 64 GB), macOS `27.2.1` (`arm64`), CommandLineTools SDK `26.2`, Apple clang `17.0.0`, GCC `16.2.0` (`gfortran` / `mpifort`), OpenMPI `5.0.11`, Homebrew `libomp 23.1.5` / `bison 3.8.2` / `flex 2.6.4_2` / `suite-sparse 7.14.1` / `fftw 3.3.11`.
 

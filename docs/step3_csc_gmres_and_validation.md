@@ -46,8 +46,9 @@ Note: On `large`, `Amesos2::Accelerate` linear solve (`5.268 s`) is **faster tha
 - Conclusion: Homebrew `open-mpi 5.0.11` / `pmix` runtime issue on macOS `27.2.1` (`arm64`), **independent of Xyce and `Amesos2::Accelerate`**.
 - Mitigation options for Step 4: test Homebrew `mpich` or build OpenMPI without external PMIx / test outside sandbox.
 
-## 5. Next Steps (Step 4 Candidates)
-1. Port full `gen_asap7_pex_bench.py` (`medium` / `large` StrongARM + 7nm RC+CC PEX) to Xyce native `BSIM-CMG LEVEL=107` and benchmark `Xyce ACCELERATE` vs `Xyce KLU` vs `ngspice-accel (OSDI)`.
-2. Benchmark `xlarge` (`N ≈ 60k`) where `L2-K` speedup grows even further.
-3. Add `pimpl` encapsulation to `Amesos2_Accelerate_decl.hpp` so future internal edits never change ABI size across `libxyce.dylib`.
-4. Evaluate `mpich` or updated `open-mpi`/`pmix` for multi-rank MPI scaling.
+## 5. Status of Follow-up Items
+1. ~~Port full `gen_asap7_pex_bench.py` (`medium` / `large` StrongARM + 7nm RC+CC PEX) to Xyce native `BSIM-CMG LEVEL=107`~~ — **Done** in [`step4_asap7_benchmarks.md`](step4_asap7_benchmarks.md) (`v0.2.0`).
+2. ~~Benchmark `xlarge` (`N ≈ 60k`) where `L2-K` speedup grows even further~~ — **Done** in [`step4_asap7_benchmarks.md`](step4_asap7_benchmarks.md) (`R_est = 10.75–11.30x`, `L2-K = 62.5–64.0%`).
+3. Add `XYCE_ACCEL_MIN_N` automatic fallback to `KLU2` for tiny circuits (e.g., ASAP7 `schematic`, `N=208`).
+4. Add `pimpl` encapsulation to `Amesos2_Accelerate_decl.hpp` so future internal edits never change ABI size across `libxyce.dylib`.
+5. Evaluate `mpich` or updated `open-mpi`/`pmix` for multi-rank MPI scaling.
