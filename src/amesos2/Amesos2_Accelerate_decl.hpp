@@ -5,7 +5,7 @@
 #include "Amesos2_SolverTraits.hpp"
 #include "Amesos2_SolverCore.hpp"
 #include "Amesos2_Accelerate_TypeMap.hpp"
-#include "/Users/okamura/Dropbox/EDA/zyce-accel/src/accelerate_amesos2_ctx.hpp"
+#include "Amesos2_Accelerate_ctx.hpp"
 
 namespace Amesos2 {
 

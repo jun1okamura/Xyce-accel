@@ -3,7 +3,7 @@
 Date: 2026-12-28
 
 ## 1. Key Optimizations in `Amesos2::Accelerate` (v3)
-File: [accelerate_amesos2_ctx.hpp](file:///Users/okamura/Dropbox/EDA/zyce-accel/src/accelerate_amesos2_ctx.hpp) & [Amesos2_Accelerate_def.hpp](file:///Users/okamura/Dropbox/EDA/zyce-accel/src/amesos2/Amesos2_Accelerate_def.hpp)
+File: [accelerate_amesos2_ctx.hpp](../src/accelerate_amesos2_ctx.hpp) & [Amesos2_Accelerate_def.hpp](../src/amesos2/Amesos2_Accelerate_def.hpp)
 
 1. **Cached transposed handle (`fac_t_`)**: Allocated once per `factor_once()` / `numeric()` and freed in `free_fac()`.
 2. **Direct CSC non-transposed solve (`symbolic_csr` / `numeric_csr`)**:

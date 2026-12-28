@@ -4,7 +4,7 @@
 # Uses keg-only Homebrew libomp, bison, flex, plus FFTW and OpenMPI.
 set -euo pipefail
 
-DEPS_DIR="${DEPS_DIR:-/Users/okamura/Local_build/zyce-deps}"
+DEPS_DIR="${DEPS_DIR:-${HOME}/Local_build/zyce-deps}"
 XYCE_SRC="${XYCE_SRC:-${DEPS_DIR}/Xyce}"
 XYCE_BUILD="${XYCE_BUILD:-${DEPS_DIR}/build-xyce}"
 XYCE_INSTALL="${XYCE_INSTALL:-${DEPS_DIR}/install-xyce}"

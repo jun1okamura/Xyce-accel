@@ -4,29 +4,29 @@ Date: 2026-12-28
 Host: Apple M5 Max (18 cores / 64 GB), macOS `27.2.1` (`arm64`), CommandLineTools SDK `26.2`, Apple clang `17.0.0`, GCC `16.2.0` (`gfortran` / `mpifort`), OpenMPI `5.0.11`, Homebrew `libomp 23.1.5` / `bison 3.8.2` / `flex 2.6.4_2` / `suite-sparse 7.14.1` / `fftw 3.3.11`.
 
 ## 1. Completed Builds & Artifacts
-- **ngspice-accel**: Rebuilt with new prefix confirmed (`printf 'quit\n' | /Users/okamura/.local/bin/ngspice-accel -p` emits zero `spinit` warnings).
-- **Trilinos `16.1.0`** (`/Users/okamura/Local_build/zyce-deps/install-trilinos`):
-  - Script: [build_trilinos_macos.sh](file:///Users/okamura/Dropbox/EDA/zyce-accel/scripts/build_trilinos_macos.sh)
+- **ngspice-accel**: Rebuilt with new prefix confirmed (`printf 'quit\n' | ~/.local/bin/ngspice-accel -p` emits zero `spinit` warnings).
+- **Trilinos `16.1.0`** (`~/Local_build/zyce-deps/install-trilinos`):
+  - Script: [build_trilinos_macos.sh](../scripts/build_trilinos_macos.sh)
   - Shared libs (`BUILD_SHARED_LIBS=ON`), C++17, `Accelerate.framework` (BLAS/LAPACK), SuiteSparse `AMD`, `libomp` (Kokkos `OPENMP;SERIAL`), OpenMPI (`Zoltan`, `Isorropia`), `Amesos_KLU`, `Amesos2` (`KLU2`, `Basker`, `ShyLU_NodeBasker`, **`Accelerate`**).
   - Key macOS build fixes captured in script/patches:
     1. `Trilinos_ENABLE_Fortran=ON` with `mpifort`, `-fallow-argument-mismatch -std=legacy`, and `export SDKROOT="$(xcrun --show-sdk-path)"` (required by `EpetraExt_BUILD_BTF=ON` routines `genbtf.f` / `mattrans.f`).
     2. `-DF77_FUNC_="(name,NAME) name ## _"` to match Homebrew GCC 16.2.0 single-underscore mangling (`az_fnroot_` etc.) instead of TriBITS' legacy Apple double-underscore default.
     3. `-DCMAKE_SHARED_LINKER_FLAGS="-L/opt/homebrew/opt/libomp/lib -lomp"` / `-DCMAKE_EXE_LINKER_FLAGS=...` because `libtrilinosss` compiles with OpenMP flags without listing `OpenMP::OpenMP_C`.
-    4. [trilinos-16.1-aztecoo-fortran-disabled.patch](file:///Users/okamura/Dropbox/EDA/zyce-accel/patches/trilinos-16.1-aztecoo-fortran-disabled.patch) (also fixes `FORTRAN_DISABLED` C builds if ever needed).
-- **Xyce `7.10.0`** (`/Users/okamura/Local_build/zyce-deps/install-xyce`):
-  - Script: [build_xyce_macos.sh](file:///Users/okamura/Dropbox/EDA/zyce-accel/scripts/build_xyce_macos.sh)
+    4. [trilinos-16.1-aztecoo-fortran-disabled.patch](../patches/trilinos-16.1-aztecoo-fortran-disabled.patch) (also fixes `FORTRAN_DISABLED` C builds if ever needed).
+- **Xyce `7.10.0`** (`~/Local_build/zyce-deps/install-xyce`):
+  - Script: [build_xyce_macos.sh](../scripts/build_xyce_macos.sh)
   - Capabilities verified: MPI, ADMS (`BSIM-CMG` levels `107`/`108`/`110`/`111`), FFTW, Reaction parser, C++17, `Amesos2` (`Basker`, `KLU2`, **`Accelerate`**).
 
 ## 2. `Amesos2::Accelerate` Backend Implementation (v1)
-- Core FP64 context: [accelerate_amesos2_ctx.hpp](file:///Users/okamura/Dropbox/EDA/zyce-accel/src/accelerate_amesos2_ctx.hpp)
+- Core FP64 context: [accelerate_amesos2_ctx.hpp](../src/accelerate_amesos2_ctx.hpp)
   - IEEE-754 **FP64** `SparseFactorizationLUUnpivoted -> LUSPP -> LUTPP` auto-latch + parallel `SparseOrderMTMetis` (macOS 26.0+, fallback `METIS`/`AMD`).
   - Supports both `double` and `std::complex<double>` (`SparseMatrixStructureComplex` / `__SPARSE_double_complex`).
   - Zero CUDA / Zero Metal GPU FP32 LU emulation.
   - Zero-copy CSR-as-CSC-transpose on single-proc (`single_proc_optimization()`), using `SparseGetTranspose` with explicit `SparseCleanup` and column-by-column `DenseVector` solves to avoid Accelerate's `nrhs > 1` transpose bug.
   - Env controls: `XYCE_ACCEL_ORDER=mtmetis|metis|amd|default`, `XYCE_ACCEL_PIVOT=unpiv|spp|tpp`, `XYCE_ACCEL_VERBOSE=0|1`.
 - Glue files archived in `src/amesos2/` and patches:
-  - [trilinos-16.1-amesos2-accelerate.patch](file:///Users/okamura/Dropbox/EDA/zyce-accel/patches/trilinos-16.1-amesos2-accelerate.patch)
-  - [xyce-7.10-amesos2-accelerate.patch](file:///Users/okamura/Dropbox/EDA/zyce-accel/patches/xyce-7.10-amesos2-accelerate.patch)
+  - [trilinos-16.1-amesos2-accelerate.patch](../patches/trilinos-16.1-amesos2-accelerate.patch)
+  - [xyce-7.10-amesos2-accelerate.patch](../patches/xyce-7.10-amesos2-accelerate.patch)
 
 ## 3. Benchmark Results (Pure Python stdlib: `bench/bench_pex.py`)
 

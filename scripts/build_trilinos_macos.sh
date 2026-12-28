@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build Trilinos 16.1.0 for Xyce 7.10.0 on macOS Apple Silicon.
 # Uses Apple Accelerate (BLAS/LAPACK), SuiteSparse AMD, Homebrew libomp (Kokkos OpenMP),
-# and OpenMPI. All build/install artifacts stay under /Users/okamura/Local_build/zyce-deps/.
+# and OpenMPI. All build/install artifacts stay under ${HOME}/Local_build/zyce-deps/.
 set -euo pipefail
 
-DEPS_DIR="${DEPS_DIR:-/Users/okamura/Local_build/zyce-deps}"
+DEPS_DIR="${DEPS_DIR:-${HOME}/Local_build/zyce-deps}"
 TRILINOS_SRC="${TRILINOS_SRC:-${DEPS_DIR}/Trilinos}"
 TRILINOS_BUILD="${TRILINOS_BUILD:-${DEPS_DIR}/build-trilinos}"
 TRILINOS_INSTALL="${TRILINOS_INSTALL:-${DEPS_DIR}/install-trilinos}"

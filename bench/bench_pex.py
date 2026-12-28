@@ -20,11 +20,11 @@ import sys
 import time
 from pathlib import Path
 
-NGSPICE_BENCH_GEN = Path("/Users/okamura/Dropbox/EDA/ngspice-accel/bench/gen_pex_bench.py")
-NGSPICE_HOMEBREW = Path("/opt/homebrew/bin/ngspice")
-NGSPICE_ACCEL = Path("/Users/okamura/.local/bin/ngspice-accel")
-XYCE_BIN = Path("/Users/okamura/Local_build/zyce-deps/install-xyce/bin/Xyce")
-MPIRUN_BIN = Path("/opt/homebrew/bin/mpirun")
+NGSPICE_BENCH_GEN = Path(os.environ.get("NGSPICE_BENCH_GEN", Path(__file__).resolve().parents[2] / "ngspice-accel/bench/gen_pex_bench.py"))
+NGSPICE_HOMEBREW = Path(os.environ.get("NGSPICE_HOMEBREW", "/opt/homebrew/bin/ngspice"))
+NGSPICE_ACCEL = Path(os.environ.get("NGSPICE_ACCEL_BIN", Path.home() / ".local/bin/ngspice-accel"))
+XYCE_BIN = Path(os.environ.get("XYCE_BIN", Path.home() / "Local_build/zyce-deps/install-xyce/bin/Xyce"))
+MPIRUN_BIN = Path(os.environ.get("MPIRUN_BIN", "/opt/homebrew/bin/mpirun"))
 
 
 def load_gen_module():
@@ -224,7 +224,7 @@ def run_cmd(cmd, cwd: Path, env: dict, timeout: int | None = None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--presets", nargs="+", default=["medium", "large"])
-    ap.add_argument("--outdir", default="/Users/okamura/Dropbox/EDA/zyce-accel/bench/out")
+    ap.add_argument("--outdir", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument("--omp-threads", type=int, default=8)
     ap.add_argument("--mpi-ranks", type=int, nargs="+", default=[1, 4])
     ap.add_argument("--skip-ngspice", action="store_true")
