@@ -2,14 +2,20 @@
 
 All notable changes to `Xyce-accel` are documented in this file.
 
-## [0.2.0] - 2026-12-28
+## [0.2.1] - 2026-12-28
+
+### Changed
+- Renamed project and repository from `zyce-accel` to **`Xyce-accel`** (`github.com/jun1okamura/Xyce-accel`).
+- Installed `Amesos2_Accelerate_ctx.hpp` as a self-contained Trilinos header instead of a hardcoded absolute `#include` path, and updated `patches/trilinos-16.1-amesos2-accelerate.patch` (`CMakeLists.txt` `HEADERS`) so `cmake --install` installs it cleanly.
 
 ### Updated
-- Full original `Xyce KLU` baselines measured and verified:
+- Full original `Xyce KLU` baselines measured and verified (replacing earlier timeouts/estimates):
   - `CMOS large` (`N=35,574`): `KLU 403.48 s` (lin `397.26 s`) → **`ACCELERATE 10.43 s`** (lin `5.27 s`, **`38.7×` elapsed / `75.4×` LU**, `RMS = 1.18e-9 V`).
   - `CMOS xlarge` (`N=60,054`): `KLU 1,003.37 s` (lin `994.57 s`) → **`ACCELERATE 15.96 s`** (wall `16.27 s`, lin `9.45 s`, **`62.9×` elapsed / `105.3×` LU**, `RMS = 2.34e-10 V`, beating `ngspice-accel` `16.97 s` wall).
   - `ASAP7 large TT` (`N=35,866`): `KLU 833.34 s` (lin `822.22 s`) → **`ACCELERATE 16.43 s`** (lin `9.13 s`, **`50.7×` elapsed / `90.1×` LU**, `RMS = 6.80e-11 V`, StrongARM `64.9 ps` exact match).
   - `ASAP7 xlarge TT` (`N=60,434`): `KLU 1,851.97 s` (lin `1,836.96 s`) → **`ACCELERATE 30.69 s`** (lin `17.93 s`, **`60.4×` elapsed / `102.5×` LU**, `RMS = 1.87e-11 V`, StrongARM `65.3 ps` exact match).
+
+## [0.2.0] - 2026-12-28
 
 ### Added
 - **ASAP7 7nm FinFET (`BSIM-CMG LEVEL=107`) RC+CC PEX benchmark suite** (`bench/bench_asap7.py`, `docs/step4_asap7_benchmarks.md`):
