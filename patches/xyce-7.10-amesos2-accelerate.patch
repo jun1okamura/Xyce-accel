@@ -22,7 +22,7 @@ index e2d5e02..238b6dd 100644
       if (DEFINED Xyce_AMESOS2_BASKER AND NOT Xyce_AMESOS2_BASKER)
            set(Xyce_AMESOS2_BASKER FALSE CACHE BOOL "Enables the templated Basker linear solver in Amesos2")
 diff --git a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
-index dd1f6be..fa354f0 100644
+index dd1f6be..33126da 100644
 --- a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
 +++ b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
 @@ -44,8 +44,13 @@
@@ -39,7 +39,7 @@ index dd1f6be..fa354f0 100644
  #include <Epetra_LinearProblem.h>
  #include <Epetra_MultiVector.h>
  #include <Epetra_CrsMatrix.h>
-@@ -217,7 +222,7 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -217,10 +222,36 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
    else
      dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix())->SetTracebackMode( 0 );
  
@@ -48,70 +48,169 @@ index dd1f6be..fa354f0 100644
    {
      Teuchos::ParameterList amesos2_params("Amesos2");
  
-@@ -250,6 +255,12 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
++#ifdef Xyce_AMESOS2_ACCELERATE
++    auto init_klu_fallback = [&]() -> int {
++      Amesos amesos_factory;
++      klu_fallback_ = Teuchos::rcp(amesos_factory.Create("Klu", *prob));
++      if (!Teuchos::is_null(klu_fallback_)) {
++        Teuchos::ParameterList klu_params;
++        klu_params.set("TrustMe", true);
++        int klu_refac = 1;
++        if (const char* env_kr = std::getenv("XYCE_ACCEL_KLU_REFACTOR")) {
++          if (*env_kr) klu_refac = std::atoi(env_kr);
++        }
++        klu_params.set("Refactorize", klu_refac != 0);
++        klu_fallback_->SetParameters(klu_params);
++        solver_ = Teuchos::null;
++        int sym_err = klu_fallback_->SymbolicFactorization();
++        if (sym_err != 0) {
++          klu_fallback_ = Teuchos::null;
++          prob->GetLHS()->PutScalar(0.0);
++          if (transform_.get()) transform_->rvs();
++          return sym_err;
++        }
++      }
++      return 0;
++    };
++#endif
++
+     // Set some parameters on the solver, which are not used at this time.
+     if (type_ == "SHYLU_BASKER") {
+       //amesos2_params.sublist("ShyLUBasker").set("pivot", true);
+@@ -250,6 +281,31 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
        solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("klu2", 
                                                                       Teuchos::rcp(dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix()),false));
      }
 +#endif
 +#ifdef Xyce_AMESOS2_ACCELERATE
 +    else if (type_ == "ACCELERATE") {
-+      solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("accelerate",
-+                                                                     Teuchos::rcp(dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix()),false));
-+    }
- #endif
-     else {
-       Report::DevelFatal0()
-@@ -296,6 +307,68 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
-       Xyce::dout() << "  Amesos2 (" << type_ << ") Symbolic Factorization Time: "
-                    << (endSymTime - begSymTime) << std::endl;
-     }
-+
-+#ifdef Xyce_AMESOS2_ACCELERATE
-+    if (type_ == "ACCELERATE" && !Teuchos::is_null(solver_)) {
-+      double min_fill = 6.0;
-+      if (const char* env_mf = std::getenv("XYCE_ACCEL_MIN_FILL")) {
-+        if (*env_mf) min_fill = std::atof(env_mf);
++      int min_n = 1000;
++      if (const char* env_mn = std::getenv("XYCE_ACCEL_MIN_N")) {
++        if (*env_mn) min_n = std::atoi(env_mn);
 +      }
 +      int verbose = 1;
 +      if (const char* env_v = std::getenv("XYCE_ACCEL_VERBOSE")) {
 +        if (*env_v) verbose = std::atoi(env_v);
 +      }
 +      Epetra_CrsMatrix* mat = dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix());
-+      const double nnz = mat ? static_cast<double>(mat->NumGlobalNonzeros()) : 0.0;
-+      const double lu_est = static_cast<double>(solver_->getStatus().getNnzLU());
-+      const double fill_est = (nnz > 0.0) ? (lu_est / nnz) : 0.0;
-+      if (min_fill > 0.0 && fill_est > 0.0 && fill_est < min_fill) {
-+        if (verbose && mat && mat->Comm().MyPID() == 0) {
++      if (min_n > 0 && mat && mat->NumGlobalRows() < min_n) {
++        if (verbose && mat->Comm().MyPID() == 0) {
 +          std::fprintf(stderr,
-+                       "[Amesos2-Accelerate] Fallback to KLU: N=%d, nnz=%.0f, fill_est=%.2fx < min_fill=%.2fx\n",
-+                       mat->NumGlobalRows(), nnz, fill_est, min_fill);
++                       "[Amesos2-Accelerate] Fallback to KLU: N=%d < min_n=%d\n",
++                       mat->NumGlobalRows(), min_n);
 +        }
-+        Amesos amesos_factory;
-+        klu_fallback_ = Teuchos::rcp(amesos_factory.Create("Klu", *prob));
-+        if (!Teuchos::is_null(klu_fallback_)) {
-+          Teuchos::ParameterList klu_params;
-+          klu_params.set("TrustMe", true);
-+          int klu_refac = 1;
-+          if (const char* env_kr = std::getenv("XYCE_ACCEL_KLU_REFACTOR")) {
-+            if (*env_kr) klu_refac = std::atoi(env_kr);
-+          }
-+          klu_params.set("Refactorize", klu_refac != 0);
-+          klu_fallback_->SetParameters(klu_params);
-+          solver_ = Teuchos::null;
-+          int sym_err = klu_fallback_->SymbolicFactorization();
-+          if (sym_err != 0) {
-+            klu_fallback_ = Teuchos::null;
-+            linearStatus = sym_err;
-+            prob->GetLHS()->PutScalar(0.0);
-+            if (transform_.get()) transform_->rvs();
-+            return linearStatus;
-+          }
-+        }
++        int sym_err = init_klu_fallback();
++        if (sym_err != 0) return sym_err;
++      } else {
++        solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("accelerate",
++                                                                       Teuchos::rcp(mat,false));
 +      }
 +    }
-+#endif
-+  }
+ #endif
+     else {
+       Report::DevelFatal0()
+@@ -257,45 +313,90 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+  
+     }
+ 
+-    solver_->setParameters( rcpFromRef(amesos2_params) );
++    if (Teuchos::is_null(klu_fallback_)) {
++      solver_->setParameters( rcpFromRef(amesos2_params) );
+ 
+-    double begSymTime = timer_->elapsedTime();
++      double begSymTime = timer_->elapsedTime();
+ 
+-    try 
+-    {
+-      // Perform symbolic factorization and check return value for failure
+-      solver_->symbolicFactorization();
+-    }
+-    catch (std::runtime_error& e)
+-    {
+-      if (VERBOSE_LINEAR)
++      try 
+       {
+-        Xyce::dout() << "  Amesos2 (" << type_ << ") error: " << e.what() << std::endl;
++        // Perform symbolic factorization and check return value for failure
++        solver_->symbolicFactorization();
++      }
++      catch (std::runtime_error& e)
++      {
++        if (VERBOSE_LINEAR)
++        {
++          Xyce::dout() << "  Amesos2 (" << type_ << ") error: " << e.what() << std::endl;
++        }
++        linearStatus = -1;
++        solver_ = Teuchos::null;
 +
++        // Inform user that singular matrix was found and linear solve has failed.
++        Report::UserWarning0() 
++          << "Symbolically singular matrix found by Amesos2, returning zero solution to nonlinear solver!";
++
++        // Put zeros in the solution since Amesos2 was not able to solve this problem
++        prob->GetLHS()->PutScalar( 0.0 );
++        // Output the singular linear system to a Matrix Market file if outputFailedLS_ > 0
++        if (outputFailedLS_) {
++          failure_number++;
++          Xyce::Linear::writeToFile( *prob, "Failed", failure_number, (failure_number == 1) );
++        }
++
++        return linearStatus;  // return the actual status (see bug 414 SON)
+       }
+-      linearStatus = -1;
+-      solver_ = Teuchos::null;
+-
+-      // Inform user that singular matrix was found and linear solve has failed.
+-      Report::UserWarning0() 
+-        << "Symbolically singular matrix found by Amesos2, returning zero solution to nonlinear solver!";
+ 
+-      // Put zeros in the solution since Amesos2 was not able to solve this problem
+-      prob->GetLHS()->PutScalar( 0.0 );
+-      // Output the singular linear system to a Matrix Market file if outputFailedLS_ > 0
+-      if (outputFailedLS_) {
+-        failure_number++;
+-        Xyce::Linear::writeToFile( *prob, "Failed", failure_number, (failure_number == 1) );
++      if (VERBOSE_LINEAR)
++      {
++        double endSymTime = timer_->elapsedTime();
++        Xyce::dout() << "  Amesos2 (" << type_ << ") Symbolic Factorization Time: "
++                     << (endSymTime - begSymTime) << std::endl;
+       }
+ 
+-      return linearStatus;  // return the actual status (see bug 414 SON)
++#ifdef Xyce_AMESOS2_ACCELERATE
++      if (type_ == "ACCELERATE" && !Teuchos::is_null(solver_)) {
++        double min_fill = 6.0;
++        if (const char* env_mf = std::getenv("XYCE_ACCEL_MIN_FILL")) {
++          if (*env_mf) min_fill = std::atof(env_mf);
++        }
++        int verbose = 1;
++        if (const char* env_v = std::getenv("XYCE_ACCEL_VERBOSE")) {
++          if (*env_v) verbose = std::atoi(env_v);
++        }
++        Epetra_CrsMatrix* mat = dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix());
++        const double nnz = mat ? static_cast<double>(mat->NumGlobalNonzeros()) : 0.0;
++        const double lu_est = static_cast<double>(solver_->getStatus().getNnzLU());
++        const double fill_est = (nnz > 0.0) ? (lu_est / nnz) : 0.0;
++        if (min_fill > 0.0 && fill_est > 0.0 && fill_est < min_fill) {
++          if (verbose && mat && mat->Comm().MyPID() == 0) {
++            std::fprintf(stderr,
++                         "[Amesos2-Accelerate] Fallback to KLU: N=%d, nnz=%.0f, fill_est=%.2fx < min_fill=%.2fx\n",
++                         mat->NumGlobalRows(), nnz, fill_est, min_fill);
++          }
++          int sym_err = init_klu_fallback();
++          if (sym_err != 0) return sym_err;
++        }
++      }
++#endif
+     }
++  }
+ 
+-    if (VERBOSE_LINEAR)
+-    {
+-      double endSymTime = timer_->elapsedTime();
+-      Xyce::dout() << "  Amesos2 (" << type_ << ") Symbolic Factorization Time: "
+-                   << (endSymTime - begSymTime) << std::endl;
 +  if (!Teuchos::is_null(klu_fallback_)) {
 +    if (transpose) klu_fallback_->SetUseTranspose(true);
 +    if (!reuse_factors) {
@@ -122,7 +221,7 @@ index dd1f6be..fa354f0 100644
 +        if (transform_.get()) transform_->rvs();
 +        return linearStatus;
 +      }
-+    }
+     }
 +    linearStatus = klu_fallback_->Solve();
 +    if (transpose) klu_fallback_->SetUseTranspose(false);
 +    if (transform_.get()) transform_->rvs();
@@ -130,7 +229,7 @@ index dd1f6be..fa354f0 100644
    }
  
    // Set transpose flag
-@@ -308,6 +381,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -308,6 +409,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","TRANS","Solve with transpose");
      }
@@ -140,7 +239,7 @@ index dd1f6be..fa354f0 100644
      solver_->setParameters( rcpFromRef(amesos2_params) );
    }
  
-@@ -399,6 +475,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -399,6 +503,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","NOTRANS","Solve with transpose");
      }

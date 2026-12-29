@@ -152,6 +152,7 @@ python3 ./bench/bench_asap7.py --presets medium xlarge --corners tt ff ss --xyce
 | Variable | Default | Description |
 |---|---:|---|
 | `XYCE_ACCEL_ORDER` | `mtmetis` | `mtmetis` (macOS 26+), `metis`, `amd`, or `default` |
+| `XYCE_ACCEL_MIN_N` | `1000` | Auto-fallback to Amesos `KLU` when `N < min_n` without running Accelerate symbolic factorization (`0` = off) |
 | `XYCE_ACCEL_MIN_FILL` | `6.0` | Auto-fallback to Amesos `KLU` when `sym.factorSize_Double/8/nnz < min_fill` (`0` = force Accelerate) |
 | `XYCE_ACCEL_KLU_REFACTOR` | `1` | Enable `TrustMe=true` + `Refactorize=true` on Amesos `KLU` fallback (`rcond > 1e-12` guarded) |
 | `XYCE_OMP_DEVICES` | `1` | Enable OpenMP parallel `BSIM4` `Master::updateState` (`n_inst >= 64`; `OMP_NUM_THREADS=6 OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0` recommended on M5 Max) |
