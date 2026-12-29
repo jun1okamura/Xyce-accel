@@ -81,6 +81,22 @@ Corner sweep (`TT` / `FF` / `SS`, `latches=0, singular=0`, StrongARM **`PASS`** 
 
 - **AC Analysis (`LINSOL-AC TYPE=ACCELERATE`, 101 pts)**: `max|dVM| = 0.000e+00`, `max|dVP| = 0.000e+00 deg` (bit-exact vs `KLU`).
 
+### External Public Benchmarks: `BeGAN` PDN & `OpenYield` 6T SRAM
+
+Full report: [`docs/step5_began_and_openyield.md`](docs/step5_began_and_openyield.md) (external datasets under `~/Local_build/bench-deps/`, pure-stdlib runners [`bench/bench_began.py`](bench/bench_began.py) and [`bench/bench_openyield.py`](bench/bench_openyield.py)).
+
+- **`BeGAN-benchmarks` (OpenROAD / OpeNPDN DC IR-drop, `9.7k` → `280k` nodes)**:
+  - All 7 representative cases (`Nangate45`, `ASAP7`, `SkyWater130 HD`, `reg`/`irreg`) achieved **`max|dV| = 0.000e+00 V`** vs `Xyce KLU` (`MT-METIS`, `LU-Unpivoted`, `latches=0`, `singular=0`).
+  - On **`sky130_jpeg_irreg` (`N=280,387`, `lu_nnz=5.45M`)**: numeric factorization `fac` is **`15.0 ms` (`Xyce ACC`)** vs **`31.7 ms` (`ngspice-accel`, 2 facs)** vs **`91.1 ms` (`ngspice KLU`)** (`6.1×` faster single fac). Single-point `.op` wall time is 92%–97% netlist parsing (`Xyce` `8.68–9.48 s` / `2.83 GB` vs `ngspice` `16.0–18.0 s` / `0.84–0.94 GB`).
+- **`OpenYield` (6T SRAM macro + distributed RC, `REAL_CELL_MODE=0`)** — motivates `XYCE_ACCEL_MIN_FILL=6.0`:
+
+| Array | `N` (`nnz`) | `fill_est` | `Xyce KLU` (`lin`, RSS) | `Xyce ACC` pre-gate (`lin`, RSS) | **`Xyce ACC` auto→KLU (`lin`, RMS)** | `ngspice-accel` auto→KLU *(uic)* |
+|---|---:|---:|---:|---:|---:|---:|
+| **`16×16`** | `17,928` (`125.7k`) | **`2.81×`** | `33.77 s` (`9.15 s`, `172 MB`) | `43.49 s` (`16.89 s`, `207 MB`) | **`33.29 s`** (`9.07 s`, **`0.000e+00 V`**) | `10.44 s` *(Homebrew `13.75 s`)* |
+| **`32×32`** | `49,457` (`350.5k`) | **`2.85×`** | `91.21 s` (`33.15 s`, `802 MB`) | `91.27 s` (`34.35 s`, **`464 MB`**) | **`85.27 s`** (`31.86 s`, **`0.000e+00 V`**) | `32.45 s` *(Homebrew `40.15 s`)* |
+
+*(Ultra-sparse 6T SRAM arrays have only `5%–17%` KLU fill-in, so `MIN_FILL=6.0` auto-falls back to Amesos `KLU`; `KLU2` was slower at `122.9 s / 1.84 GB` on `32×32`. Set `XYCE_ACCEL_MIN_FILL=0` to force Accelerate and save 42% RAM on `32×32`.)*
+
 ---
 
 ## Requirements
@@ -208,4 +224,4 @@ Xyce-accel/
 
 ## 日本語概要
 
-`Xyce-accel` は、[`ngspice-accel`](https://github.com/jun1okamura/ngspice-accel)（BSD-3-Clause）で確立した手法を **Xyce `7.10.0`（Trilinos `16.1.0` / `Amesos2`）** に応用した **macOS / Apple Silicon 専用** のスパース直接 LU 高速化バックエンドです（**GPL-3.0-or-later**）。**CUDA / Metal GPU エミュレーションを一切使わず**、Apple `Accelerate.framework`（IEEE-754 **FP64** `SparseFactorizationLU` + `SparseOrderMTMetis`）＋直接 CSC 非転置解＋ `L2-K`（Stale-LU Right-GMRES, `R_est ≥ 5.5×` 自動ゲート）を実装しています。Apple M5 Max 実測で、**CMOS RC-PEX** は Xyce 標準 `KLU` 比 **`medium` `8.3×`（LU `16.3×`, `RMS 3.63e-9 V`）・`large` `38.7×`（LU `75.4×`, `RMS 1.18e-9 V`）・`xlarge` `62.9×`（LU `105.3×`, `RMS 2.34e-10 V`, wall `16.27 s` で `ngspice-accel` `16.97 s` 超え）**、**ASAP7 7nm FinFET（ネイティブ `BSIM-CMG LEVEL=107`）** は **`small` `4.94×`（`RMS 2.36e-16 V`）・`medium` `11.0×`（LU `19.9×`, `RMS 2.15e-15 V`）・`large` `50.7×`（LU `90.1×`, `RMS 6.80e-11 V`, StrongARM `64.9 ps` 一致）・`xlarge` `N=60.4k` `60.4×`（LU `102.5×`, `RMS 1.87e-11 V`, StrongARM `65.3 ps` 一致；`TT 30.69 s` / `FF 33.20 s` / `SS 27.30 s`, `L2-K 62.5%–64.0%`, 全コーナー `PASS`）**、`.ac` 誤差 `0.00` を確認済みです。
+`Xyce-accel` は、[`ngspice-accel`](https://github.com/jun1okamura/ngspice-accel)（BSD-3-Clause）で確立した手法を **Xyce `7.10.0`（Trilinos `16.1.0` / `Amesos2`）** に応用した **macOS / Apple Silicon 専用** のスパース直接 LU 高速化バックエンドです（**GPL-3.0-or-later**）。**CUDA / Metal GPU エミュレーションを一切使わず**、Apple `Accelerate.framework`（IEEE-754 **FP64** `SparseFactorizationLU` + `SparseOrderMTMetis`）＋直接 CSC 非転置解＋ `L2-K`（Stale-LU Right-GMRES, `R_est ≥ 5.5×` 自動ゲート）＋ **`MIN_FILL=6.0` 低フィルイン時 `Amesos KLU` 自動フォールバック** を実装しています。Apple M5 Max 実測で、**CMOS RC-PEX** は Xyce 標準 `KLU` 比 **`medium` `8.3×`・`large` `38.7×`（LU `75.4×`）・`xlarge` `62.9×`（LU `105.3×`, wall `16.27 s`）**、**ASAP7 7nm FinFET** は **`small` `4.94×`・`medium` `11.0×`・`large` `50.7×`・`xlarge` `60.4×`（LU `102.5×`, 全コーナー `PASS`）**、**BeGAN PDN（`N=280.4k`）** は `fac 15.0 ms`（`ngspice KLU 91.1 ms` 比 `6.1×`・誤差 `0.000 V`）、**OpenYield 6T SRAM** は `fill_est=2.81×–2.85×` を自動検出して KLU へ切替（`16×16` `43.49 → 33.29 s`・`32×32` `91.27 → 85.27 s`, `RMS 0.000 V`）、`.ac` 誤差 `0.00` を確認済みです。
