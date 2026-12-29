@@ -58,6 +58,21 @@ Unlike 3D RC-PEX meshes (`fill-in = 1.6M–26M`), a full-transistor 6T SRAM arra
 
 ---
 
+## 3. Fill-Ratio Auto-Fallback Gate (`MIN_FILL = 6.0`) — Implemented & Verified
+
+Because `OpenYield` 6T SRAM matrices have tiny fill-in (`fill_est = sym.factorSize_Double / 8 / nnz ≈ 2.81×–2.85×`) while `BeGAN` PDNs (`7.43×–7.55×`), `ASAP7` (`14.59×–14.80×`), and `CMOS RC-PEX` (`17.43×`) sit well above `6.0×`, both backends now auto-fallback to `KLU` when `fill_est < 6.0` (override with `XYCE_ACCEL_MIN_FILL=0` / `NGSPICE_ACCEL_MIN_FILL=0`):
+
+- **`Xyce-accel`** (`Amesos` `KLU` fallback — note `KLU2` was slower at `122.9 s / 1.84 GB` on `32x32`):
+  - `OpenYield 16x16` (`fill_est=2.81×`): `43.49 s` (`lin 16.89 s`) → **`33.29 s` (`lin 9.07 s`, `1.86×` LU, `RMS = 0.000e+00 V`)**
+  - `OpenYield 32x32` (`fill_est=2.85×`): `91.27 s` (`lin 34.35 s`) → **`85.27 s` (`lin 31.86 s`, `RMS = 0.000e+00 V`)**
+  - `ASAP7 small` (`fill_est=14.59×`) & `BeGAN sky130_jpeg_irreg` (`fill_est=7.55×`): **stay on `Accelerate`** (`latches=0, singular=0`).
+- **`ngspice-accel`** (`klusmp.c` native `klu_analyze` fallback, keeping OpenMP device load):
+  - `OpenYield 16x16` (`fill_est=2.84×`): `17.41 s` → **`10.44 s`** (**`1.67×` faster than before, `1.32×` vs Homebrew `13.75 s`**)
+  - `OpenYield 32x32` (`fill_est=2.85×`): `42.68 s` → **`32.45 s`** (**`1.32×` faster than before, `1.24×` vs Homebrew `40.15 s`**)
+  - `CMOS medium` (`fill_est=17.43×`, `4.64 s`), `ASAP7 small` (`fill_est=14.80×`, `1.88 s`), `BeGAN sky130_jpeg_irreg` (`fill_est=7.43×`): **stay on `Accelerate`**.
+
+---
+
 ## Reproduction
 
 ```bash

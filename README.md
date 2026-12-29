@@ -135,6 +135,7 @@ python3 ./bench/bench_asap7.py --presets medium xlarge --corners tt ff ss --xyce
 | Variable | Default | Description |
 |---|---:|---|
 | `XYCE_ACCEL_ORDER` | `mtmetis` | `mtmetis` (macOS 26+), `metis`, `amd`, or `default` |
+| `XYCE_ACCEL_MIN_FILL` | `6.0` | Auto-fallback to Amesos `KLU` when `sym.factorSize_Double/8/nnz < min_fill` (`0` = force Accelerate) |
 | `XYCE_ACCEL_PIVOT` | `unpiv` | `unpiv` (auto-latches `Unpiv → SPP → TPP`), `spp`, or `tpp` |
 | `XYCE_ACCEL_GMRES` | `1` | `1` = enable stale-LU Right-GMRES (`L2-K`), `0` = direct LU every Newton iter |
 | `XYCE_ACCEL_GMRES_MAX` | `0` | Max Krylov dim (`0` = auto from `R_est`: off below `5.5×`, `3` for `5.5–7×`, `4` for `≥7×`) |

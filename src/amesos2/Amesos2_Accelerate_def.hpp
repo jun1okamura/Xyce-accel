@@ -48,6 +48,9 @@ int Accelerate<Matrix, Vector>::symbolicFactorization_impl() {
     } else {
       info = ctx_.symbolic(n, host_col_ptr_view_.data(), host_rows_view_.data()) == 0 ? 0 : 1;
     }
+    if (info == 0) {
+      this->setNnzLU(ctx_.nnz_lu());
+    }
   }
   Teuchos::broadcast(*(this->matrixA_->getComm()), 0, &info);
   TEUCHOS_TEST_FOR_EXCEPTION(

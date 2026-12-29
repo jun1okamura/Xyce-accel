@@ -22,10 +22,33 @@ index e2d5e02..238b6dd 100644
       if (DEFINED Xyce_AMESOS2_BASKER AND NOT Xyce_AMESOS2_BASKER)
            set(Xyce_AMESOS2_BASKER FALSE CACHE BOOL "Enables the templated Basker linear solver in Amesos2")
 diff --git a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
-index dd1f6be..fdace7a 100644
+index dd1f6be..2ab0ef5 100644
 --- a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
 +++ b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
-@@ -250,6 +250,12 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -44,8 +44,13 @@
+ #include <Xyce_config.h>
+ 
+ // ---------- Standard Includes ----------
++#include <cstdio>
++#include <cstdlib>
+ #include <sstream>
+ 
++#include <Amesos.h>
++#include <Amesos_BaseSolver.h>
++#include <Epetra_Comm.h>
+ #include <Epetra_LinearProblem.h>
+ #include <Epetra_MultiVector.h>
+ #include <Epetra_CrsMatrix.h>
+@@ -217,7 +222,7 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+   else
+     dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix())->SetTracebackMode( 0 );
+ 
+-  if( Teuchos::is_null( solver_ ) )
++  if( Teuchos::is_null( solver_ ) && Teuchos::is_null( klu_fallback_ ) )
+   {
+     Teuchos::ParameterList amesos2_params("Amesos2");
+ 
+@@ -250,6 +255,12 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
        solver_ = Amesos2::create<Epetra_CrsMatrix,Epetra_MultiVector>("klu2", 
                                                                       Teuchos::rcp(dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix()),false));
      }
@@ -38,7 +61,68 @@ index dd1f6be..fdace7a 100644
  #endif
      else {
        Report::DevelFatal0()
-@@ -308,6 +314,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -296,6 +307,60 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+       Xyce::dout() << "  Amesos2 (" << type_ << ") Symbolic Factorization Time: "
+                    << (endSymTime - begSymTime) << std::endl;
+     }
++
++#ifdef Xyce_AMESOS2_ACCELERATE
++    if (type_ == "ACCELERATE" && !Teuchos::is_null(solver_)) {
++      double min_fill = 6.0;
++      if (const char* env_mf = std::getenv("XYCE_ACCEL_MIN_FILL")) {
++        if (*env_mf) min_fill = std::atof(env_mf);
++      }
++      int verbose = 1;
++      if (const char* env_v = std::getenv("XYCE_ACCEL_VERBOSE")) {
++        if (*env_v) verbose = std::atoi(env_v);
++      }
++      Epetra_CrsMatrix* mat = dynamic_cast<Epetra_CrsMatrix*>(prob->GetMatrix());
++      const double nnz = mat ? static_cast<double>(mat->NumGlobalNonzeros()) : 0.0;
++      const double lu_est = static_cast<double>(solver_->getStatus().getNnzLU());
++      const double fill_est = (nnz > 0.0) ? (lu_est / nnz) : 0.0;
++      if (min_fill > 0.0 && fill_est > 0.0 && fill_est < min_fill) {
++        if (verbose && mat && mat->Comm().MyPID() == 0) {
++          std::fprintf(stderr,
++                       "[Amesos2-Accelerate] Fallback to KLU: N=%d, nnz=%.0f, fill_est=%.2fx < min_fill=%.2fx\n",
++                       mat->NumGlobalRows(), nnz, fill_est, min_fill);
++        }
++        Amesos amesos_factory;
++        klu_fallback_ = Teuchos::rcp(amesos_factory.Create("Klu", *prob));
++        if (!Teuchos::is_null(klu_fallback_)) {
++          solver_ = Teuchos::null;
++          int sym_err = klu_fallback_->SymbolicFactorization();
++          if (sym_err != 0) {
++            klu_fallback_ = Teuchos::null;
++            linearStatus = sym_err;
++            prob->GetLHS()->PutScalar(0.0);
++            if (transform_.get()) transform_->rvs();
++            return linearStatus;
++          }
++        }
++      }
++    }
++#endif
++  }
++
++  if (!Teuchos::is_null(klu_fallback_)) {
++    if (transpose) klu_fallback_->SetUseTranspose(true);
++    if (!reuse_factors) {
++      linearStatus = klu_fallback_->NumericFactorization();
++      if (linearStatus != 0) {
++        prob->GetLHS()->PutScalar(0.0);
++        if (transpose) klu_fallback_->SetUseTranspose(false);
++        if (transform_.get()) transform_->rvs();
++        return linearStatus;
++      }
++    }
++    linearStatus = klu_fallback_->Solve();
++    if (transpose) klu_fallback_->SetUseTranspose(false);
++    if (transform_.get()) transform_->rvs();
++    return linearStatus;
+   }
+ 
+   // Set transpose flag
+@@ -308,6 +373,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","TRANS","Solve with transpose");
      }
@@ -48,7 +132,7 @@ index dd1f6be..fdace7a 100644
      solver_->setParameters( rcpFromRef(amesos2_params) );
    }
  
-@@ -399,6 +408,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -399,6 +467,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","NOTRANS","Solve with transpose");
      }
@@ -58,6 +142,28 @@ index dd1f6be..fdace7a 100644
      solver_->setParameters( rcpFromRef(amesos2_params) );
    }
  
+diff --git a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.h b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.h
+index 5190667..302b15f 100644
+--- a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.h
++++ b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.h
+@@ -52,6 +52,7 @@
+ class Epetra_LinearProblem;
+ class Epetra_CrsMatrix;
+ class Epetra_Export;
++class Amesos_BaseSolver;
+ 
+ namespace Xyce {
+ namespace Linear {
+@@ -96,6 +97,9 @@ private:
+   //Wrapped solver object
+   Teuchos::RCP<Amesos2::Solver<Epetra_CrsMatrix,Epetra_MultiVector> > solver_;
+ 
++  // Optional Amesos1 KLU fallback for ultra-sparse low-fill matrices
++  Teuchos::RCP<Amesos_BaseSolver> klu_fallback_;
++
+   //Output linear system every outputLS_ calls
+   int outputLS_;
+   int outputBaseLS_;
 diff --git a/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C b/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C
 index 5ca48fd..ad75ae7 100644
 --- a/src/LinearAlgebraServicesPKG/N_LAS_TranSolverFactory.C

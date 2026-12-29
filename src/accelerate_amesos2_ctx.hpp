@@ -227,10 +227,11 @@ class AccelerateLUCtx<double> {
       }
     }
     if (verbose_) {
+      const double fill_est = (nz_ > 0) ? (static_cast<double>(nnz_lu()) / static_cast<double>(nz_)) : 0.0;
       std::fprintf(
           stderr,
-          "[Amesos2-Accelerate] Init: Apple Accelerate FP64 %s (%s) | N=%d, nnz=%d | sym=%.1fms | L2K=%d\n",
-          pivot_name(pivot_lvl_), order_name(ord_alg_), n_, nz_, t_sym_ms_, g_en_ ? 1 : 0);
+          "[Amesos2-Accelerate] Init: Apple Accelerate FP64 %s (%s) | N=%d, nnz=%d, fill_est=%.2fx | sym=%.1fms | L2K=%d\n",
+          pivot_name(pivot_lvl_), order_name(ord_alg_), n_, nz_, fill_est, t_sym_ms_, g_en_ ? 1 : 0);
     }
     return 0;
   }
