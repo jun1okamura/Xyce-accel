@@ -22,7 +22,7 @@ index e2d5e02..238b6dd 100644
       if (DEFINED Xyce_AMESOS2_BASKER AND NOT Xyce_AMESOS2_BASKER)
            set(Xyce_AMESOS2_BASKER FALSE CACHE BOOL "Enables the templated Basker linear solver in Amesos2")
 diff --git a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
-index dd1f6be..2ab0ef5 100644
+index dd1f6be..fa354f0 100644
 --- a/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
 +++ b/src/LinearAlgebraServicesPKG/N_LAS_Amesos2Solver.C
 @@ -44,8 +44,13 @@
@@ -61,7 +61,7 @@ index dd1f6be..2ab0ef5 100644
  #endif
      else {
        Report::DevelFatal0()
-@@ -296,6 +307,60 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -296,6 +307,68 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
        Xyce::dout() << "  Amesos2 (" << type_ << ") Symbolic Factorization Time: "
                     << (endSymTime - begSymTime) << std::endl;
      }
@@ -89,6 +89,14 @@ index dd1f6be..2ab0ef5 100644
 +        Amesos amesos_factory;
 +        klu_fallback_ = Teuchos::rcp(amesos_factory.Create("Klu", *prob));
 +        if (!Teuchos::is_null(klu_fallback_)) {
++          Teuchos::ParameterList klu_params;
++          klu_params.set("TrustMe", true);
++          int klu_refac = 1;
++          if (const char* env_kr = std::getenv("XYCE_ACCEL_KLU_REFACTOR")) {
++            if (*env_kr) klu_refac = std::atoi(env_kr);
++          }
++          klu_params.set("Refactorize", klu_refac != 0);
++          klu_fallback_->SetParameters(klu_params);
 +          solver_ = Teuchos::null;
 +          int sym_err = klu_fallback_->SymbolicFactorization();
 +          if (sym_err != 0) {
@@ -122,7 +130,7 @@ index dd1f6be..2ab0ef5 100644
    }
  
    // Set transpose flag
-@@ -308,6 +373,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -308,6 +381,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","TRANS","Solve with transpose");
      }
@@ -132,7 +140,7 @@ index dd1f6be..2ab0ef5 100644
      solver_->setParameters( rcpFromRef(amesos2_params) );
    }
  
-@@ -399,6 +467,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
+@@ -399,6 +475,9 @@ int Amesos2Solver::doSolve( bool reuse_factors, bool transpose )
      else if (type_ == "KLU2") {
        amesos2_params.sublist("KLU2").set("Trans","NOTRANS","Solve with transpose");
      }

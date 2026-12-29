@@ -73,6 +73,38 @@ Because `OpenYield` 6T SRAM matrices have tiny fill-in (`fill_est = sym.factorSi
 
 ---
 
+## 4. Single-Run Speedups (`BSIM4` OpenMP + `Amesos_Klu` `Refactorize`)
+
+After the `MIN_FILL=6.0` gate routed `OpenYield` to `KLU`, profiling showed two remaining single-run bottlenecks in `Xyce`:
+1. **`BSIM4` device evaluation was single-threaded** (`Residual`: `14.8 s` on `16x16`, `34.4 s` on `32x32` — `38%–44%` of wall time).
+2. **`Amesos_Klu` fallback ran full partial-pivot `trilinos_klu_factor` every Newton step**: Under `Xyce_PARALLEL_MPI`, [N_LAS_AmesosSolver.C](file:///Users/okamura/Local_build/zyce-deps/Xyce/src/LinearAlgebraServicesPKG/N_LAS_AmesosSolver.C) `#ifndef`-guards out `TrustMe=true` and `Refactorize`, and `klu_fallback_` initially inherited `Refactorize=false`.
+
+### Implemented Changes
+- **OpenMP `BSIM4` `Master::updateState`** (`patches/xyce-7.10-bsim4-openmp.patch`, env `XYCE_OMP_DEVICES`, default `1`):
+  - Parallelizes `Master::updateState` with `#pragma omp parallel for schedule(static) reduction(&:ok) if(use_omp)` when `!DEBUG_DEVICE && n_inst >= 64 && !init_tran0`.
+  - Verified zero writes to `model_`, zero mutable `static` state, and disjoint per-instance `staVec`/`stoVec` slices (`CMOS medium` determinism: `omp0a vs omp0b = 2.43e-9 V`, `omp1a vs omp1b = 2.43e-9 V`, `omp0a vs omp1b = 0.0 V`).
+- **`Amesos_Klu` fallback `TrustMe=true` + `Refactorize=true`** (`patches/xyce-7.10-amesos2-accelerate.patch`, env `XYCE_ACCEL_KLU_REFACTOR`, default `1`):
+  - Enables `trilinos_klu_refactor` with automatic `rcond > 1e-12` fallback to full `trilinos_klu_factor` inside `Amesos_Klu`.
+
+### Thread-Count & Wait-Policy Sweep (`OpenYield 32x32`, M5 Max, pre-`Refactorize`)
+
+| Settings | Total | `res` | `jac` | `lin` | `sys` |
+|---|---:|---:|---:|---:|---:|
+| `OMP=16` (default) | `74.46 s` | `16.01 s` | `12.34 s` | `34.43 s` | `59.80 s` |
+| `OMP=10, PASSIVE, KMP_BLOCKTIME=0` | `69.19 s` | `14.28 s` | `13.42 s` | `31.94 s` | `23.52 s` |
+| `OMP=8, ACTIVE, KMP_BLOCKTIME=0` | `71.64 s` | `14.73 s` | `15.01 s` | `32.74 s` | `16.54 s` |
+| `OMP=8, PASSIVE, KMP_BLOCKTIME=0` | `69.93 s` | `14.72 s` | `12.08 s` | `33.85 s` | `17.32 s` |
+| **`OMP=6, PASSIVE, KMP_BLOCKTIME=0`** | **`62.81 s`** | **`12.82 s`** | **`12.13 s`** | **`30.15 s`** | **`10.66 s`** |
+
+### End-to-End A/B Results (`OMP_NUM_THREADS=6 OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0`)
+
+| Array | Pre-gate `ACC` | Stock `KLU` (1T) | `MIN_FILL` only (1T) | `+ BSIM4 OMP` (`kr=0`) | **`+ KLU Refactorize` (`kr=1`)** | Speedup vs `KLU` / Pre-gate | Parity `max_node_RMS` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`16x16`** | `43.49 s` | `33.77 s` (`lin 9.15 s`) | `33.29 s` (`lin 9.07 s`) | `24.31 s` (`res 6.59 s`, `lin 8.67 s`) | **`21.19 s`** (`res 6.28 s`, **`lin 6.23 s`**) | **`1.59×` / `2.05×`** | **`0.000e+00 V`** |
+| **`32x32`** | `91.27 s` | `91.21 s` (`lin 33.15 s`) | `85.27 s` (`lin 31.86 s`) | `66.10 s` (`res 13.73 s`, `lin 30.34 s`) | **`62.67 s`** (`res 14.19 s`, **`lin 27.47 s`**) | **`1.46×` / `1.46×`** | **`0.000e+00 V`** |
+
+---
+
 ## Reproduction
 
 ```bash

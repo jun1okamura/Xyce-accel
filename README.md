@@ -88,14 +88,14 @@ Full report: [`docs/step5_began_and_openyield.md`](docs/step5_began_and_openyiel
 - **`BeGAN-benchmarks` (OpenROAD / OpeNPDN DC IR-drop, `9.7k` → `280k` nodes)**:
   - All 7 representative cases (`Nangate45`, `ASAP7`, `SkyWater130 HD`, `reg`/`irreg`) achieved **`max|dV| = 0.000e+00 V`** vs `Xyce KLU` (`MT-METIS`, `LU-Unpivoted`, `latches=0`, `singular=0`).
   - On **`sky130_jpeg_irreg` (`N=280,387`, `lu_nnz=5.45M`)**: numeric factorization `fac` is **`15.0 ms` (`Xyce ACC`)** vs **`31.7 ms` (`ngspice-accel`, 2 facs)** vs **`91.1 ms` (`ngspice KLU`)** (`6.1×` faster single fac). Single-point `.op` wall time is 92%–97% netlist parsing (`Xyce` `8.68–9.48 s` / `2.83 GB` vs `ngspice` `16.0–18.0 s` / `0.84–0.94 GB`).
-- **`OpenYield` (6T SRAM macro + distributed RC, `REAL_CELL_MODE=0`)** — motivates `XYCE_ACCEL_MIN_FILL=6.0`:
+- **`OpenYield` (6T SRAM macro + distributed RC, `REAL_CELL_MODE=0`)** — `XYCE_ACCEL_MIN_FILL=6.0` + `BSIM4` OpenMP (`XYCE_OMP_DEVICES=1`) + `Amesos_Klu` `Refactorize=true` (`XYCE_ACCEL_KLU_REFACTOR=1`):
 
-| Array | `N` (`nnz`) | `fill_est` | `Xyce KLU` (`lin`, RSS) | `Xyce ACC` pre-gate (`lin`, RSS) | **`Xyce ACC` auto→KLU (`lin`, RMS)** | `ngspice-accel` auto→KLU *(uic)* |
+| Array | `N` (`nnz`) | `fill_est` | `Xyce KLU` (1T, `lin`) | `Xyce ACC` pre-gate (`lin`) | **`Xyce ACC` opt (`OMP=6, PASSIVE`, `lin`, RMS)** | `ngspice-accel` *(uic, 8T)* |
 |---|---:|---:|---:|---:|---:|---:|
-| **`16×16`** | `17,928` (`125.7k`) | **`2.81×`** | `33.77 s` (`9.15 s`, `172 MB`) | `43.49 s` (`16.89 s`, `207 MB`) | **`33.29 s`** (`9.07 s`, **`0.000e+00 V`**) | `10.44 s` *(Homebrew `13.75 s`)* |
-| **`32×32`** | `49,457` (`350.5k`) | **`2.85×`** | `91.21 s` (`33.15 s`, `802 MB`) | `91.27 s` (`34.35 s`, **`464 MB`**) | **`85.27 s`** (`31.86 s`, **`0.000e+00 V`**) | `32.45 s` *(Homebrew `40.15 s`)* |
+| **`16×16`** | `17,928` (`125.7k`) | **`2.81×`** | `33.77 s` (`9.15 s`) | `43.49 s` (`16.89 s`) | **`21.19 s`** (`6.23 s`, **`1.59×` vs KLU / `2.05×`↑**, **`0.000e+00 V`**) | `8.57 s` *(Homebrew `13.75 s`)* |
+| **`32×32`** | `49,457` (`350.5k`) | **`2.85×`** | `91.21 s` (`33.15 s`) | `91.27 s` (`34.35 s`) | **`62.67 s`** (`27.47 s`, **`1.46×` vs KLU / `1.46×`↑**, **`0.000e+00 V`**) | `26.01 s` *(Homebrew `40.15 s`)* |
 
-*(Ultra-sparse 6T SRAM arrays have only `5%–17%` KLU fill-in, so `MIN_FILL=6.0` auto-falls back to Amesos `KLU`; `KLU2` was slower at `122.9 s / 1.84 GB` on `32×32`. Set `XYCE_ACCEL_MIN_FILL=0` to force Accelerate and save 42% RAM on `32×32`.)*
+*(Ultra-sparse 6T SRAM arrays have only `5%–17%` KLU fill-in, so `MIN_FILL=6.0` auto-falls back to Amesos `KLU` with `TrustMe=true` + `Refactorize=true`, while `BSIM4` OpenMP parallelizes `Master::updateState` (`OMP_NUM_THREADS=6 OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0` is optimal on M5 Max; `KLU2` was slower at `122.9 s / 1.84 GB` on `32×32`). Set `XYCE_ACCEL_MIN_FILL=0` to force Accelerate and save 42% RAM on `32×32`.)*
 
 ---
 
@@ -123,6 +123,7 @@ cp src/amesos2/Amesos2_Accelerate* ~/Local_build/zyce-deps/Trilinos/packages/ame
 git -C ~/Local_build/zyce-deps/Trilinos apply /path/to/Xyce-accel/patches/trilinos-16.1-aztecoo-fortran-disabled.patch
 git -C ~/Local_build/zyce-deps/Trilinos apply /path/to/Xyce-accel/patches/trilinos-16.1-amesos2-accelerate.patch
 git -C ~/Local_build/zyce-deps/Xyce     apply /path/to/Xyce-accel/patches/xyce-7.10-amesos2-accelerate.patch
+git -C ~/Local_build/zyce-deps/Xyce     apply /path/to/Xyce-accel/patches/xyce-7.10-bsim4-openmp.patch
 
 # 2. Build Trilinos 16.1.0 and Xyce 7.10.0 (artifacts stay under ~/Local_build/zyce-deps/)
 ./scripts/build_trilinos_macos.sh
@@ -152,6 +153,8 @@ python3 ./bench/bench_asap7.py --presets medium xlarge --corners tt ff ss --xyce
 |---|---:|---|
 | `XYCE_ACCEL_ORDER` | `mtmetis` | `mtmetis` (macOS 26+), `metis`, `amd`, or `default` |
 | `XYCE_ACCEL_MIN_FILL` | `6.0` | Auto-fallback to Amesos `KLU` when `sym.factorSize_Double/8/nnz < min_fill` (`0` = force Accelerate) |
+| `XYCE_ACCEL_KLU_REFACTOR` | `1` | Enable `TrustMe=true` + `Refactorize=true` on Amesos `KLU` fallback (`rcond > 1e-12` guarded) |
+| `XYCE_OMP_DEVICES` | `1` | Enable OpenMP parallel `BSIM4` `Master::updateState` (`n_inst >= 64`; `OMP_NUM_THREADS=6 OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0` recommended on M5 Max) |
 | `XYCE_ACCEL_PIVOT` | `unpiv` | `unpiv` (auto-latches `Unpiv → SPP → TPP`), `spp`, or `tpp` |
 | `XYCE_ACCEL_GMRES` | `1` | `1` = enable stale-LU Right-GMRES (`L2-K`), `0` = direct LU every Newton iter |
 | `XYCE_ACCEL_GMRES_MAX` | `0` | Max Krylov dim (`0` = auto from `R_est`: off below `5.5×`, `3` for `5.5–7×`, `4` for `≥7×`) |
@@ -192,7 +195,8 @@ Xyce-accel/
 ├── patches/
 │   ├── trilinos-16.1-amesos2-accelerate.patch
 │   ├── trilinos-16.1-aztecoo-fortran-disabled.patch
-│   └── xyce-7.10-amesos2-accelerate.patch
+│   ├── xyce-7.10-amesos2-accelerate.patch
+│   └── xyce-7.10-bsim4-openmp.patch
 ├── scripts/
 │   ├── build_trilinos_macos.sh      # Trilinos 16.1.0 macOS ARM64 builder
 │   └── build_xyce_macos.sh          # Xyce 7.10.0 macOS ARM64 builder
@@ -203,7 +207,8 @@ Xyce-accel/
 │   ├── benchmark_speedup.svg        # Log-scale runtime chart (Apple M5 Max)
 │   ├── step2_baseline_and_design.md # Step 2 baseline & v1 design notes
 │   ├── step3_csc_gmres_and_validation.md # Step 3 CSC / L2-K / AC notes
-│   └── step4_asap7_benchmarks.md    # Step 4 ASAP7 7nm PEX & corner sweep report
+│   ├── step4_asap7_benchmarks.md    # Step 4 ASAP7 7nm PEX & corner sweep report
+│   └── step5_began_and_openyield.md # Step 5 BeGAN, OpenYield, BSIM4 OMP & KLU Refactorize
 ├── .github/ISSUE_TEMPLATE/
 │   └── bug_report.yml
 ├── CHANGELOG.md
@@ -224,4 +229,4 @@ Xyce-accel/
 
 ## 日本語概要
 
-`Xyce-accel` は、[`ngspice-accel`](https://github.com/jun1okamura/ngspice-accel)（BSD-3-Clause）で確立した手法を **Xyce `7.10.0`（Trilinos `16.1.0` / `Amesos2`）** に応用した **macOS / Apple Silicon 専用** のスパース直接 LU 高速化バックエンドです（**GPL-3.0-or-later**）。**CUDA / Metal GPU エミュレーションを一切使わず**、Apple `Accelerate.framework`（IEEE-754 **FP64** `SparseFactorizationLU` + `SparseOrderMTMetis`）＋直接 CSC 非転置解＋ `L2-K`（Stale-LU Right-GMRES, `R_est ≥ 5.5×` 自動ゲート）＋ **`MIN_FILL=6.0` 低フィルイン時 `Amesos KLU` 自動フォールバック** を実装しています。Apple M5 Max 実測で、**CMOS RC-PEX** は Xyce 標準 `KLU` 比 **`medium` `8.3×`・`large` `38.7×`（LU `75.4×`）・`xlarge` `62.9×`（LU `105.3×`, wall `16.27 s`）**、**ASAP7 7nm FinFET** は **`small` `4.94×`・`medium` `11.0×`・`large` `50.7×`・`xlarge` `60.4×`（LU `102.5×`, 全コーナー `PASS`）**、**BeGAN PDN（`N=280.4k`）** は `fac 15.0 ms`（`ngspice KLU 91.1 ms` 比 `6.1×`・誤差 `0.000 V`）、**OpenYield 6T SRAM** は `fill_est=2.81×–2.85×` を自動検出して KLU へ切替（`16×16` `43.49 → 33.29 s`・`32×32` `91.27 → 85.27 s`, `RMS 0.000 V`）、`.ac` 誤差 `0.00` を確認済みです。
+`Xyce-accel` は、[`ngspice-accel`](https://github.com/jun1okamura/ngspice-accel)（BSD-3-Clause）で確立した手法を **Xyce `7.10.0`（Trilinos `16.1.0` / `Amesos2`）** に応用した **macOS / Apple Silicon 専用** のスパース直接 LU 高速化バックエンドです（**GPL-3.0-or-later**）。**CUDA / Metal GPU エミュレーションを一切使わず**、Apple `Accelerate.framework`（IEEE-754 **FP64** `SparseFactorizationLU` + `SparseOrderMTMetis`）＋直接 CSC 非転置解＋ `L2-K`（Stale-LU Right-GMRES, `R_est ≥ 5.5×` 自動ゲート）＋ **`MIN_FILL=6.0` 低フィルイン時 `Amesos KLU` 自動フォールバック** を実装しています。Apple M5 Max 実測で、**CMOS RC-PEX** は Xyce 標準 `KLU` 比 **`medium` `8.3×`・`large` `38.7×`（LU `75.4×`）・`xlarge` `62.9×`（LU `105.3×`, wall `16.27 s`）**、**ASAP7 7nm FinFET** は **`small` `4.94×`・`medium` `11.0×`・`large` `50.7×`・`xlarge` `60.4×`（LU `102.5×`, 全コーナー `PASS`）**、**BeGAN PDN（`N=280.4k`）** は `fac 15.0 ms`（`ngspice KLU 91.1 ms` 比 `6.1×`・誤差 `0.000 V`）、**OpenYield 6T SRAM** は `fill_est=2.81×–2.85×` を自動検出して `Amesos KLU`（`TrustMe=true` + `Refactorize=true`）へ切替＋ **`BSIM4` `Master::updateState` OpenMP（`OMP=6, PASSIVE`）** で **`16×16` `21.19 s`（対 KLU `1.59×` / ゲート前比 `2.05×`）・`32×32` `62.67 s`（`1.46×`、`RMS 0.000 V`）**、`.ac` 誤差 `0.00` を確認済みです。

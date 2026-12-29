@@ -1,0 +1,108 @@
+diff --git a/src/DeviceModelPKG/OpenModels/N_DEV_MOSFET_B4.C b/src/DeviceModelPKG/OpenModels/N_DEV_MOSFET_B4.C
+index d7c544b..99be06a 100644
+--- a/src/DeviceModelPKG/OpenModels/N_DEV_MOSFET_B4.C
++++ b/src/DeviceModelPKG/OpenModels/N_DEV_MOSFET_B4.C
+@@ -38,6 +38,8 @@
+ #include <Xyce_config.h>
+ 
+ // ---------- Standard Includes ----------
++#include <cstdlib>
++#include <cstddef>
+ 
+ // ----------   Xyce Includes   ----------
+ #include <N_DEV_Const.h>
+@@ -10539,47 +10541,58 @@ bool Model::clearTemperatureData ()
+ //-----------------------------------------------------------------------------
+ bool Master::updateState (double * solVec, double * staVec, double * stoVec)
+ {
+-  bool bsuccess = true;
+-
+-  for (InstanceVector::const_iterator it = getInstanceBegin(); it != getInstanceEnd(); ++it)
++  static const bool omp_en = []() {
++    const char* v = std::getenv("XYCE_OMP_DEVICES");
++    return !(v && *v && std::atoi(v) == 0);
++  }();
++  const InstanceVector::const_iterator begin_it = getInstanceBegin();
++  const std::ptrdiff_t n_inst = getInstanceEnd() - begin_it;
++  const bool init_tran0 = !(getSolverState().dcopFlag) && getSolverState().initTranFlag_ && (getSolverState().newtonIter == 0);
++  const bool use_omp = omp_en && !DEBUG_DEVICE && (n_inst >= 64) && !init_tran0;
++  int ok = 1;
++
++#ifdef _OPENMP
++  #pragma omp parallel for schedule(static) reduction(&:ok) if(use_omp)
++#endif
++  for (std::ptrdiff_t idx = 0; idx < n_inst; ++idx)
+   {
+-    Instance & mi = *(*it);
++    Instance & mi = *(begin_it[idx]);
+ 
+     bool btmp = mi.updateIntermediateVars ();
+-    bsuccess = bsuccess && btmp;
++    ok = ok && (btmp ? 1 : 0);
+ 
+     // voltage drops:
+-    double * stoVec = mi.extData.nextStoVectorRawPtr;
+-    stoVec[mi.li_store_vbd]  = mi.vbd;
+-    stoVec[mi.li_store_vbs]  = mi.vbs;
+-    stoVec[mi.li_store_vgs]  = mi.vgs;
+-    stoVec[mi.li_store_vds]  = mi.vds;
+-    stoVec[mi.li_store_vges] = mi.vges;
+-    stoVec[mi.li_store_vgms] = mi.vgms;
+-    stoVec[mi.li_store_vdes] = mi.vdes;
+-    stoVec[mi.li_store_vses] = mi.vses;
+-    stoVec[mi.li_store_vdbs] = mi.vdbs;
+-    stoVec[mi.li_store_vsbs] = mi.vsbs;
+-    stoVec[mi.li_store_vdbd] = mi.vdbd;
++    double * locStoVec = mi.extData.nextStoVectorRawPtr;
++    locStoVec[mi.li_store_vbd]  = mi.vbd;
++    locStoVec[mi.li_store_vbs]  = mi.vbs;
++    locStoVec[mi.li_store_vgs]  = mi.vgs;
++    locStoVec[mi.li_store_vds]  = mi.vds;
++    locStoVec[mi.li_store_vges] = mi.vges;
++    locStoVec[mi.li_store_vgms] = mi.vgms;
++    locStoVec[mi.li_store_vdes] = mi.vdes;
++    locStoVec[mi.li_store_vses] = mi.vses;
++    locStoVec[mi.li_store_vdbs] = mi.vdbs;
++    locStoVec[mi.li_store_vsbs] = mi.vsbs;
++    locStoVec[mi.li_store_vdbd] = mi.vdbd;
+ 
+     // transconductance:
+     if (mi.mode >= 0)
+     {
+-      stoVec[mi.li_store_gm] = mi.gm;
++      locStoVec[mi.li_store_gm] = mi.gm;
+     }
+     else
+     {
+-      stoVec[mi.li_store_gm] = -mi.gm;
++      locStoVec[mi.li_store_gm] = -mi.gm;
+     }
+-    stoVec[mi.li_store_Vds] = mi.Vds;
+-    stoVec[mi.li_store_Vgs] = mi.Vgs;
+-    stoVec[mi.li_store_Vbs] = mi.Vbs;
+-    stoVec[mi.li_store_Vdsat] = mi.Vdsat;
+-    stoVec[mi.li_store_Vth] = mi.Vth;
++    locStoVec[mi.li_store_Vds] = mi.Vds;
++    locStoVec[mi.li_store_Vgs] = mi.Vgs;
++    locStoVec[mi.li_store_Vbs] = mi.Vbs;
++    locStoVec[mi.li_store_Vdsat] = mi.Vdsat;
++    locStoVec[mi.li_store_Vth] = mi.Vth;
+ 
+-    stoVec[mi.li_store_Gds] = mi.gds;
+-    stoVec[mi.li_store_Cgs] = mi.cgsb;
+-    stoVec[mi.li_store_Cgd] = mi.cgdb;
++    locStoVec[mi.li_store_Gds] = mi.gds;
++    locStoVec[mi.li_store_Cgs] = mi.cgsb;
++    locStoVec[mi.li_store_Cgd] = mi.cgdb;
+ 
+     // intrinsic capacitors:
+     // Note the wierdness --- we have a "qg", "qb" and "qd" state variable,
+@@ -10664,7 +10677,7 @@ bool Master::updateState (double * solVec, double * staVec, double * stoVec)
+     }
+   }
+ 
+-  return bsuccess;
++  return (ok != 0);
+ }
+ 
+ //-----------------------------------------------------------------------------
